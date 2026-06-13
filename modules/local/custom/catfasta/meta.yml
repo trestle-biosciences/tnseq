@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "custom_catfasta"
+description: Concatenates one or more FASTA files (gzipped or uncompressed) into a single FASTA file.
+keywords:
+  - fasta
+  - concatenate
+  - reference
+  - genome
+tools:
+  - "gzip":
+      description: File compression and decompression utility. Used via zcat -f to handle both gzipped and plain FASTA inputs.
+      homepage: "https://www.gnu.org/software/gzip/"
+      documentation: "https://www.gnu.org/software/gzip/manual/gzip.html"
+      tool_dev_url: "https://savannah.gnu.org/projects/gzip/"
+      licence: ["GPL-3.0-or-later"]
+      identifier: null
+
+input:
+  - - fastas:
+        type: file
+        description: One or more FASTA files, gzipped or uncompressed.
+        pattern: "*.{fa,fasta,fa.gz,fasta.gz}"
+        ontologies:
+          - edam: "http://edamontology.org/format_1929"
+
+output:
+  fasta:
+    - - "*.fasta":
+          type: file
+          description: Concatenated, uncompressed FASTA file.
+          pattern: "*.fasta"
+          ontologies:
+            - edam: "http://edamontology.org/format_1929"
+
+authors:
+  - "@bradfordwinkelman"
+maintainers:
+  - "@bradfordwinkelman"

@@ -1,0 +1,29 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/trestlebiosciences/tnseq/main/assets/schema_fastas_and_gffs.json",
+    "title": "trestlebiosciences/tnseq pipeline - params.fastas_and_gffs schema",
+    "description": "Schema for the file provided with params.fastas_and_gffs",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "name": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "errorMessage": "name must be provided and cannot contain spaces",
+                "meta": ["id"]
+            },
+            "fasta": {
+                "type": "string",
+                "pattern": "^\\S+\\.f(ast)?a(\\.gz)?$",
+                "errorMessage": "FASTA file must be provided and must have extension '.fa', '.fasta', '.fa.gz', or '.fasta.gz'"
+            },
+            "gff": {
+                "type": "string",
+                "pattern": "^\\S+\\.gff(3)?(\\.gz)?$",
+                "errorMessage": "GFF file must be provided and must have extension '.gff' or '.gff3'"
+            }
+        },
+        "required": ["name", "fasta", "gff"]
+    }
+}

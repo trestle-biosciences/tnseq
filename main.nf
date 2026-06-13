@@ -28,7 +28,10 @@ include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_nfcore_tnse
 workflow TRESTLEBIOSCIENCES_TNSEQ {
 
     take:
-    samplesheet // channel: samplesheet read in from --input
+    samplesheet     // channel: samplesheet read in from --input
+    designs         // channel: experimental designs
+    tests_to_run    // channel: statistical tests to run
+    fastas_and_gffs // channel: reference FASTA and GFF files
 
     main:
 
@@ -37,6 +40,9 @@ workflow TRESTLEBIOSCIENCES_TNSEQ {
     //
     TNSEQ (
         samplesheet,
+        designs,
+        tests_to_run,
+        fastas_and_gffs,
         params.multiqc_config,
         params.multiqc_logo,
         params.multiqc_methods_description,
@@ -66,14 +72,20 @@ workflow {
         params.input,
         params.help,
         params.help_full,
-        params.show_hidden
+        params.show_hidden,
+        params.designs,
+        params.tests_to_run,
+        params.fastas_and_gffs
     )
 
     //
     // WORKFLOW: Run main workflow
     //
     TRESTLEBIOSCIENCES_TNSEQ (
-        PIPELINE_INITIALISATION.out.samplesheet
+        PIPELINE_INITIALISATION.out.samplesheet,
+        PIPELINE_INITIALISATION.out.designs,
+        PIPELINE_INITIALISATION.out.tests_to_run,
+        PIPELINE_INITIALISATION.out.fastas_and_gffs
     )
     //
     // SUBWORKFLOW: Run completion tasks

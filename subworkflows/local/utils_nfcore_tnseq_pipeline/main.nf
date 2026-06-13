@@ -35,6 +35,9 @@ workflow PIPELINE_INITIALISATION {
     help              // boolean: Display help message and exit
     help_full         // boolean: Show the full help message
     show_hidden       // boolean: Show hidden parameters in the help message
+    designs           //  string: Path to designs CSV (optional)
+    tests_to_run      //  string: Path to tests_to_run CSV (optional)
+    fastas_and_gffs   //  string: Path to fastas_and_gffs CSV (optional)
 
     main:
 
@@ -105,9 +108,33 @@ workflow PIPELINE_INITIALISATION {
         }
         .set { ch_samplesheet }
 
+    //
+    // Create channel from designs CSV
+    //
+    channel
+        .fromList(samplesheetToList(designs, "${projectDir}/assets/schema_designs.json"))
+        .set { ch_designs }
+
+    //
+    // Create channel from tests_to_run CSV
+    //
+    channel
+        .fromList(samplesheetToList(tests_to_run, "${projectDir}/assets/schema_tests_to_run.json"))
+        .set { ch_tests_to_run }
+
+    //
+    // Create channel from fastas_and_gffs CSV
+    //
+    channel
+        .fromList(samplesheetToList(fastas_and_gffs, "${projectDir}/assets/schema_fastas_and_gffs.json"))
+        .set { ch_fastas_and_gffs }
+
     emit:
-    samplesheet = ch_samplesheet
-    versions    = ch_versions
+    samplesheet     = ch_samplesheet
+    designs         = ch_designs
+    tests_to_run    = ch_tests_to_run
+    fastas_and_gffs = ch_fastas_and_gffs
+    versions        = ch_versions
 }
 
 /*

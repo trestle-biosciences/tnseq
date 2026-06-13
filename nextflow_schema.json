@@ -43,6 +43,128 @@
                 }
             }
         },
+        "design_options": {
+            "title": "Design options",
+            "type": "object",
+            "fa_icon": "fas fa-flask",
+            "description": "Files describing experimental designs and which statistical tests to run.",
+            "properties": {
+                "designs": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "schema": "assets/schema_designs.json",
+                    "mimetype": "text/csv",
+                    "pattern": "^\\S+\\.csv$",
+                    "description": "Path to CSV file describing experimental designs (design_id, sample, condition, replicate).",
+                    "fa_icon": "fas fa-file-csv"
+                },
+                "tests_to_run": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "schema": "assets/schema_tests_to_run.json",
+                    "mimetype": "text/csv",
+                    "pattern": "^\\S+\\.csv$",
+                    "description": "Path to CSV file specifying which statistical tests to run (id, design_id, ref_condition, samples).",
+                    "fa_icon": "fas fa-file-csv"
+                }
+            }
+        },
+        "reference_options": {
+            "title": "Reference options",
+            "type": "object",
+            "fa_icon": "fas fa-dna",
+            "description": "Reference genome FASTA and GFF annotation files.",
+            "properties": {
+                "fastas_and_gffs": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "schema": "assets/schema_fastas_and_gffs.json",
+                    "mimetype": "text/csv",
+                    "pattern": "^\\S+\\.csv$",
+                    "description": "Path to CSV file mapping genome names to their FASTA and GFF reference files (name, fasta, gff).",
+                    "fa_icon": "fas fa-file-csv"
+                }
+            }
+        },
+        "tnseq_options": {
+            "title": "Tn-Seq options",
+            "type": "object",
+            "fa_icon": "fas fa-bacterium",
+            "description": "Options specific to Tn-Seq library processing and analysis.",
+            "properties": {
+                "transposon_type": {
+                    "type": "string",
+                    "description": "Transposon type used in the library (e.g. 'm' for mariner/Himar1).",
+                    "enum": ["m", "tn5"],
+                    "fa_icon": "fas fa-dna"
+                },
+                "ta_position": {
+                    "type": "string",
+                    "description": "Position of the TA dinucleotide relative to the insertion site.",
+                    "enum": ["adjacent_5prime", "internal_3prime"],
+                    "fa_icon": "fas fa-map-marker-alt"
+                }
+            }
+        },
+        "bowtie_options": {
+            "title": "Bowtie options",
+            "type": "object",
+            "fa_icon": "fas fa-align-center",
+            "description": "Options for alignment with Bowtie.",
+            "properties": {
+                "save_unaligned": {
+                    "type": "boolean",
+                    "description": "Save unaligned reads to the output directory.",
+                    "fa_icon": "fas fa-save"
+                }
+            }
+        },
+        "trimming_options": {
+            "title": "Trimming options",
+            "type": "object",
+            "fa_icon": "fas fa-cut",
+            "description": "Options for adapter and quality trimming with TrimGalore.",
+            "properties": {
+                "adapter_to_trim": {
+                    "type": "string",
+                    "description": "Adapter sequence to trim from reads.",
+                    "fa_icon": "fas fa-cut"
+                },
+                "min_after_trimming": {
+                    "type": "integer",
+                    "default": 0,
+                    "description": "Minimum read length to retain after trimming.",
+                    "fa_icon": "fas fa-ruler-horizontal"
+                },
+                "clip_r1": {
+                    "type": "integer",
+                    "description": "Number of bases to clip from the 5' end of read 1.",
+                    "fa_icon": "fas fa-cut",
+                    "hidden": true
+                },
+                "clip_r2": {
+                    "type": "integer",
+                    "description": "Number of bases to clip from the 5' end of read 2.",
+                    "fa_icon": "fas fa-cut",
+                    "hidden": true
+                },
+                "three_prime_clip_r1": {
+                    "type": "integer",
+                    "description": "Number of bases to clip from the 3' end of read 1.",
+                    "fa_icon": "fas fa-cut",
+                    "hidden": true
+                },
+                "three_prime_clip_r2": {
+                    "type": "integer",
+                    "description": "Number of bases to clip from the 3' end of read 2.",
+                    "fa_icon": "fas fa-cut",
+                    "hidden": true
+                }
+            }
+        },
         "institutional_config_options": {
             "title": "Institutional config options",
             "type": "object",
@@ -197,6 +319,21 @@
     "allOf": [
         {
             "$ref": "#/$defs/input_output_options"
+        },
+        {
+            "$ref": "#/$defs/design_options"
+        },
+        {
+            "$ref": "#/$defs/reference_options"
+        },
+        {
+            "$ref": "#/$defs/tnseq_options"
+        },
+        {
+            "$ref": "#/$defs/bowtie_options"
+        },
+        {
+            "$ref": "#/$defs/trimming_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

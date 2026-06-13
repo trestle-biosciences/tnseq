@@ -1,0 +1,27 @@
+# ============================================================
+# trestlebiosciences/tnseq pipeline parameters
+# ============================================================
+
+# Input/output options
+input: /path/to/samplesheet.csv        # CSV with sample info (required)
+outdir: /path/to/results               # Output directory (required)
+email: null                            # Email for completion summary
+multiqc_title: null                    # MultiQC report title
+
+# Design options
+designs: /path/to/designs.csv          # CSV: design_id, sample, condition, replicate
+tests_to_run: /path/to/tests.csv       # CSV: id, design_id, ref_condition, samples
+
+# Reference options
+fastas_and_gffs: /path/to/refs.csv     # CSV: name, fasta, gff
+
+# Tn-Seq options
+transposon_type: m                     # Transposon type: 'm' (mariner/Himar1) or 'tn5'
+ta_position: adjacent_5prime           # TA position: 'adjacent_5prime' or 'internal_3prime'
+
+# Bowtie options
+save_unaligned: false                  # Save unaligned reads to the output directory
+
+# Trimming options
+adapter_to_trim: null                  # Adapter sequence to trim
+min_after_trimming: 0                  # Minimum read length after trimming

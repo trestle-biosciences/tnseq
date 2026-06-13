@@ -4,11 +4,17 @@
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 include { FASTQC                 } from '../modules/nf-core/fastqc/main'
+include { FASTQC as FASTQC_TRIM  } from '../modules/nf-core/fastqc/main'
 include { MULTIQC                } from '../modules/nf-core/multiqc/main'
 include { paramsSummaryMap       } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_tnseq_pipeline'
+include { BOWTIE_BUILD           } from '../modules/nf-core/bowtie/build/main'
+include { BOWTIE_ALIGN           } from '../modules/nf-core/bowtie/align/main'
+include { CUSTOM_CATFASTA        } from '../modules/local/custom/catfasta/main'
+include { CUTADAPT               } from '../modules/nf-core/cutadapt/main'    
+include { SAMTOOLS_SORT          } from '../modules/nf-core/samtools/sort/main'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -19,7 +25,10 @@ include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_tnse
 workflow TNSEQ {
 
     take:
-    ch_samplesheet // channel: samplesheet read in from --input
+    ch_samplesheet     // channel: samplesheet read in from --input
+    ch_designs         // channel: experimental designs
+    ch_tests_to_run    // channel: statistical tests to run
+    ch_fastas_and_gffs // channel: reference FASTA and GFF files
     multiqc_config
     multiqc_logo
     multiqc_methods_description
@@ -29,11 +38,80 @@ workflow TNSEQ {
 
     def ch_versions = channel.empty()
     def ch_multiqc_files = channel.empty()
+
+    ch_fastas_and_gffs
+        .map { meta, fasta, gff -> [meta, fasta, gff] }
+        .set { ch_references }
+
+    ch_fastas_and_gffs
+        .map { meta, fasta, _gff -> [meta, fasta] }
+        .set { ch_fastas }
+
+    ch_fastas_and_gffs
+        .map { meta, _fasta, gff -> [meta, gff] }
+        .set { ch_gffs }
+
+    ch_fastas_and_gffs
+        .map { _meta, fasta, _gff -> fasta }
+        .collect()
+        .set { ch_all_fastas }
+
+
     //
     // MODULE: Run FastQC
     //
     FASTQC(ch_samplesheet)
-    ch_multiqc_files = ch_multiqc_files.mix(FASTQC.out.zip.map{ _meta, file -> file })
+    // ch_multiqc_files = ch_multiqc_files.mix(FASTQC.out.zip.map{ _meta, file -> file })
+    
+    //
+    // MODULE: CONCATENATE FASTA FILES
+    //
+    CUSTOM_CATFASTA(ch_all_fastas)
+
+    //
+    // MODULE: TRIM ADAPTERS WITH CUTADAPT
+    //
+    CUTADAPT(ch_samplesheet)
+    ch_multiqc_files = ch_multiqc_files.mix(CUTADAPT.out.log.map { _meta, log -> log })
+
+    //
+    // MODULE: Post-trimming FastQC
+    //
+    FASTQC_TRIM(CUTADAPT.out.reads)
+    ch_multiqc_files = ch_multiqc_files.mix(FASTQC_TRIM.out.zip.map { _meta, file -> file })
+
+    //
+    // MODULE: Run Bowtie Build
+    //
+    BOWTIE_BUILD (
+        CUSTOM_CATFASTA.out.fasta
+    )
+   
+    //
+    // MODULE: Run Bowtie2 Align
+    //
+    BOWTIE_ALIGN (
+        CUTADAPT.out.reads,
+        BOWTIE_BUILD.out.index,
+        params.save_unaligned
+    )
+    ch_multiqc_files = ch_multiqc_files.mix(BOWTIE_ALIGN.out.log.map { _meta, log -> log })
+
+    //
+    // MODULE: Sort BAM files
+    //
+    SAMTOOLS_SORT (
+        BOWTIE_ALIGN.out.bam,
+        Channel.value([ [], [], [] ]),
+        'bai'
+    )
+
+    SAMTOOLS_SORT.out.bam
+    .join(SAMTOOLS_SORT.out.index, by: [0])
+    .set { ch_bam_bai }
+
+    ch_bam_bai.view()
+
 
     //
     // Collate and save software versions
