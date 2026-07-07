@@ -1,0 +1,38 @@
+nextflow_process {
+
+    name "Test Process TRANSIT_EXPORT"
+    script "../main.nf"
+    process "TRANSIT_EXPORT"
+
+    tag "modules"
+    tag "modules_local"
+    tag "transit"
+    tag "transit/export"
+
+    test("wig files - combined_wig - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id:'test_design', wigs:'test.wig' ],
+                    file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.gff3', checkIfExists: true),
+                    file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.gff3', checkIfExists: true),
+                    file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.gff3', checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(process.out).match() }
+            )
+        }
+
+    }
+
+}

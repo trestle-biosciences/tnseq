@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "custom_bamtowig"
+description: Convert sorted BAM files to Transit-ready wiggle (WIG) format, counting transposon insertions at TA sites
+keywords:
+  - tnseq
+  - bam
+  - wig
+  - transposon
+  - transit
+tools:
+  - "bam_to_wig.py":
+      description: "Converts sorted BAM files to wiggle format with insertion counts at TA sites for TRANSIT analysis"
+      homepage: ""
+      documentation: ""
+      tool_dev_url: ""
+      doi: ""
+      licence: null
+      identifier: null
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample and contig information
+          e.g. `[ sample_id:'sample1', contig:'genome1' ]`
+    - bam:
+        type: file
+        description: Sorted BAM file
+        pattern: "*.bam"
+        ontologies:
+          - edam: "http://edamontology.org/format_2572"
+    - bam_index:
+        type: file
+        description: BAM index file
+        pattern: "*.bai"
+    - fasta:
+        type: file
+        description: Reference genome FASTA file
+        pattern: "*.{fa,fasta}"
+        ontologies:
+          - edam: "http://edamontology.org/format_1929"
+  - transposon_type:
+      type: string
+      description: Transposon type (e.g. 'm', 'tn5')
+  - ta_position:
+      type: string
+      description: TA site position strategy ('internal_3prime' or 'adjacent_5prime')
+
+output:
+  transit_wig:
+    - - meta:
+            type: map
+            description: |
+              Groovy Map containing sample and contig information
+              e.g. `[ sample_id:'sample1', contig:'genome1' ]`
+        - "*.wig":
+            type: file
+            description: Transit-ready wiggle file with insertion counts at TA sites
+            pattern: "*.wig"
+  log:
+    - - "*.log":
+          type: file
+          description: Log file with TA site statistics from bam_to_wig.py
+          pattern: "*.log"
+
+authors:
+  - "@bradfordwinkelman"
+maintainers:
+  - "@bradfordwinkelman"

@@ -103,7 +103,7 @@
                 },
                 "ta_position": {
                     "type": "string",
-                    "description": "Position of the TA dinucleotide relative to the insertion site.",
+                    "description": "Position of the TA dinucleotide relative to the read. If internal, then the TA is part of the read. If adjacent, then the TA is adjacent to the read and not part of the read sequence. 5prime and 3prime indicate which end of the read the TA site is located.",
                     "enum": ["adjacent_5prime", "internal_3prime"],
                     "fa_icon": "fas fa-map-marker-alt"
                 }

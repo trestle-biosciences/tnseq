@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "custom_transitprep"
+description: >
+  Generates per-contig TRANSIT design files and a master all_designs.txt manifest
+  by cross-referencing the experimental design, tests-to-run, and reference list.
+keywords:
+  - transit
+  - tnseq
+  - design
+tools:
+  - "transit_prep.py":
+      description: >
+        Custom script that produces TRANSIT-compatible design files and a combined
+        manifest (all_designs.txt) for all contig × design combinations.
+      homepage: ""
+      documentation: ""
+      tool_dev_url: ""
+      doi: ""
+      licence: null
+      identifier: null
+
+input:
+  - - fastas_and_gffs:
+        type: file
+        description: CSV file with columns name, fasta, and gff listing all reference contigs
+        pattern: "*.{csv,txt}"
+  - - design_file:
+        type: file
+        description: CSV file with columns design_id, sample, condition, and replicate
+        pattern: "*.{csv,txt}"
+  - - tests_to_run:
+        type: file
+        description: CSV file with columns design_id and ref_condition specifying which tests to run
+        pattern: "*.{csv,txt}"
+
+output:
+  all_designs:
+    - "all_designs.txt":
+        type: file
+        description: >
+          CSV manifest of all contig × design combinations, with columns
+          contig, design_id, design_file, wigs, and ref_condition
+        pattern: "all_designs.txt"
+  all_design_files:
+    - "*design.txt":
+        type: file
+        description: >
+          Tab-separated TRANSIT design files (one per contig × design combination)
+          with columns ID, Condition, Filename, and Replicate
+        pattern: "*design.txt"
+  versions_transit_prep:
+    - "${task.process}":
+        type: string
+        description: The name of the process
+    - "transit_prep.py":
+        type: string
+        description: The name of the tool
+    - "transit_prep.py --version":
+        type: eval
+        description: The expression to obtain the version of the tool
+
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - transit_prep.py:
+          type: string
+          description: The name of the tool
+      - transit_prep.py --version:
+          type: eval
+          description: The expression to obtain the version of the tool
+
+authors:
+  - "@bradfordwinkelman"
+maintainers:
+  - "@bradfordwinkelman"

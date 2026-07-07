@@ -1,5 +1,5 @@
 process CUSTOM_CATFASTA {
-    tag "All Fas"
+    tag "All Fastas"
     label 'process_single'
 
     conda "${moduleDir}/environment.yml"

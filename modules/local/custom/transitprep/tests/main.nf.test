@@ -1,0 +1,60 @@
+nextflow_process {
+
+    name "Test Process CUSTOM_TRANSITPREP"
+    script "../main.nf"
+    process "CUSTOM_TRANSITPREP"
+
+    tag "modules"
+    tag "modules_"
+    tag "custom"
+    tag "custom/transitprep"
+
+    test("csv inputs - all_designs and design files produced") {
+
+        when {
+            process {
+                """
+                input[0] = file(params.modules_testdata_base_path + 'genomics/tnseq/fastas_and_gffs.csv', checkIfExists: true)
+                input[1] = file(params.modules_testdata_base_path + 'genomics/tnseq/design.csv', checkIfExists: true)
+                input[2] = file(params.modules_testdata_base_path + 'genomics/tnseq/tests_to_run.csv', checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(
+                    process.out.all_designs,
+                    process.out.all_design_files,
+                    process.out.findAll { key, val -> key.startsWith('versions') }
+                ).match() }
+            )
+        }
+
+    }
+
+    test("csv inputs - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = file(params.modules_testdata_base_path + 'genomics/tnseq/fastas_and_gffs.csv', checkIfExists: true)
+                input[1] = file(params.modules_testdata_base_path + 'genomics/tnseq/design.csv', checkIfExists: true)
+                input[2] = file(params.modules_testdata_base_path + 'genomics/tnseq/tests_to_run.csv', checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(process.out).match() }
+            )
+        }
+
+    }
+
+}

@@ -1,0 +1,65 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "transit_export"
+description: Merges multiple WIG insertion site files into a single combined_wig file for a given experimental design using TRANSIT.
+keywords:
+  - tnseq
+  - wig
+  - combined_wig
+  - transit
+  - export
+tools:
+  - "transit":
+      description: "Software for analyzing Tn-Seq data to identify essential genes and genetic interactions in bacteria."
+      homepage: "https://github.com/ioerger/transit"
+      documentation: "https://transit.readthedocs.io/en/v3.2.3/"
+      tool_dev_url: "https://github.com/ioerger/transit"
+      doi: ""
+      licence: ["GPL-3.0-or-later"]
+      identifier: biotools:transit
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing design information.
+          Must include `id` (design identifier) and `wigs` (space-separated list of staged WIG filenames for this design).
+          e.g. `[ id:'design1', wigs:'sample1.wig sample2.wig' ]`
+    - design_file:
+        type: file
+        description: TRANSIT experimental design file mapping WIG files to conditions
+        pattern: "*.txt"
+    - prot:
+        type: file
+        description: TRANSIT protein table file listing gene coordinates and metadata
+        pattern: "*.prot"
+    - wigs:
+        type: file
+        description: One or more WIG insertion site files staged in the work directory
+        pattern: "*.wig"
+
+output:
+  combined_wig:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing design information
+            e.g. `[ id:'design1' ]`
+      - "*.combined_wig":
+          type: file
+          description: Combined WIG file merging all input WIG files for downstream TRANSIT analysis
+          pattern: "*.combined_wig"
+  versions_transit:
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "transit":
+          type: string
+          description: The name of the tool
+      - "transit --version":
+          type: eval
+          description: The expression to obtain the version of the tool
+
+authors:
+  - "@bradfordwinkelman"
+maintainers:
+  - "@bradfordwinkelman"

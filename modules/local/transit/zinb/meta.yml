@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "transit_zinb"
+description: Runs the TRANSIT ZINB (Zero-Inflated Negative Binomial) model to identify conditionally essential genes across experimental conditions.
+keywords:
+  - tnseq
+  - zinb
+  - essential genes
+  - differential essentiality
+  - transit
+tools:
+  - "transit":
+      description: "Software for analyzing Tn-Seq data to identify essential genes and genetic interactions in bacteria."
+      homepage: "https://github.com/ioerger/transit"
+      documentation: "https://transit.readthedocs.io/en/v3.2.3/"
+      tool_dev_url: "https://github.com/ioerger/transit"
+      doi: ""
+      licence: ["GPL-3.0-or-later"]
+      identifier: biotools:transit
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing design information.
+          Must include `id` (design identifier), `ref_condition` (reference condition label for --ref argument),
+          `contig` (reference contig/genome), and `design_id` (experimental design identifier).
+          e.g. `[ id:'contig1__design1', contig:'contig1', design_id:'design1', ref_condition:'ctrl' ]`
+    - combined_wig:
+        type: file
+        description: Combined WIG file for this design, produced by transit export combined_wig
+        pattern: "*.combined_wig.wig"
+    - design_file:
+        type: file
+        description: TRANSIT experimental design/metadata file mapping WIG files to conditions
+        pattern: "*.txt"
+    - prot:
+        type: file
+        description: TRANSIT protein table file listing gene coordinates and metadata
+        pattern: "*.prot"
+
+output:
+  zinb:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing design information
+            e.g. `[ id:'contig1__design1' ]`
+      - "*.zinb_out.tsv":
+          type: file
+          description: ZINB output table with per-gene essentiality statistics
+          pattern: "*.zinb_out.tsv"
+  versions_transit_zinb:
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "transit":
+          type: string
+          description: The name of the tool
+      - "transit --version":
+          type: eval
+          description: The expression to obtain the version of the tool
+
+authors:
+  - "@bradfordwinkelman"
+maintainers:
+  - "@bradfordwinkelman"

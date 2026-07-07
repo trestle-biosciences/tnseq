@@ -15,6 +15,11 @@ include { BOWTIE_ALIGN           } from '../modules/nf-core/bowtie/align/main'
 include { CUSTOM_CATFASTA        } from '../modules/local/custom/catfasta/main'
 include { CUTADAPT               } from '../modules/nf-core/cutadapt/main'    
 include { SAMTOOLS_SORT          } from '../modules/nf-core/samtools/sort/main'
+include { CUSTOM_BAMTOWIG        } from '../modules/local/custom/bamtowig/main'
+include { TRANSIT_CONVERT        } from '../modules/local/transit/convert/main'
+include { CUSTOM_TRANSITPREP     } from '../modules/local/custom/transitprep/main'
+include { TRANSIT_EXPORT         } from '../modules/local/transit/export/main'
+include { TRANSIT_ZINB           } from '../modules/local/transit/zinb/main'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -84,7 +89,7 @@ workflow TNSEQ {
     // MODULE: Run Bowtie Build
     //
     BOWTIE_BUILD (
-        CUSTOM_CATFASTA.out.fasta
+        CUSTOM_CATFASTA.out.fasta.map { fasta -> [ [id: 'combined'], fasta ] }
     )
    
     //
@@ -110,8 +115,123 @@ workflow TNSEQ {
     .join(SAMTOOLS_SORT.out.index, by: [0])
     .set { ch_bam_bai }
 
-    ch_bam_bai.view()
+    ch_bam_bai
+    .combine(ch_fastas)
+    .map { bam_meta, bam, bai, fasta_meta, fasta ->
+        [ [sample_id: bam_meta.id, contig: fasta_meta.id], bam, bai, fasta ]
+    }
+    .set{ ch_bam_bai_fasta }
 
+    // ch_bam_bai_fasta.view()
+
+    CUSTOM_BAMTOWIG (
+        ch_bam_bai_fasta,
+        params.transposon_type,
+        params.ta_position
+    )
+
+    CUSTOM_BAMTOWIG.out.transit_wig
+        .map { meta, wig -> [ [id: meta.contig], wig ] }
+        .groupTuple()
+        .map { contig_meta, wigs -> [ contig_meta, wigs, wigs.collect { wig -> wig.name }.join(',') ] }
+        .set { ch_all_wigs_by_contig }
+
+
+    // // ch_all_wigs_by_contig.view()
+
+    CUSTOM_BAMTOWIG.out.transit_wig
+        .map {meta_, wig -> wig }
+        .collect()
+        .set { ch_all_wigs }
+    
+    // ch_all_wigs.view()
+
+    // TRANSIT
+    // 1. Create Combined Wig File
+    // 2. GFF to Prot
+    // 3. Run transit zinb 
+
+    TRANSIT_CONVERT (
+        ch_gffs
+    )
+
+
+    CUSTOM_TRANSITPREP (
+        Channel.value(file(params.fastas_and_gffs)),
+        Channel.value(file(params.designs)),
+        Channel.value(file(params.tests_to_run))
+    )
+
+    CUSTOM_TRANSITPREP.out
+        .all_designs
+        .splitCsv(header: true)
+        .map { row -> [row.contig,
+                       row.design_id,
+                       row.design_file,
+                       row.ref_condition,
+                       "${row.wigs}".replaceAll('-', ',')
+        ]}
+        .set { ch_all_designs }   
+
+    // ch_all_designs.view()
+
+    TRANSIT_CONVERT
+        .out
+        .prot
+        .map {contig, prot -> [contig.id, prot]}
+        .set { ch_prot }
+
+    ch_prot
+        .cross( ch_all_designs )
+        .map { it ->
+            def meta = [
+                id            : "${it[1][0]}__${it[1][1]}", // CONTIG__DESIGN_ID
+                contig        : it[1][0], // CONTIG NAME
+                design_id     : it[1][1], // DESIGN ID
+                ref_condition : it[1][3], // REFERENCE CONDITION
+                wigs          : it[1][4]  // WIG FILES (comma-sep filenames for this design)
+            ]
+            [ it[1][2], // DESIGN FILE NAME (key for cross-join with actual files)
+              meta,
+              it[0][1]  // PROT FILE
+            ]
+        }
+        .set { ch_transit_inputs_keyed }
+
+    // Resolve design file strings from the CSV into actual staged path objects
+    CUSTOM_TRANSITPREP.out.all_design_files
+        .flatten()
+        .map { f -> [f.name, f] }
+        .cross(ch_transit_inputs_keyed)
+        .map { design_tuple, transit_tuple ->
+            [transit_tuple[1], design_tuple[1], transit_tuple[2]]
+        }
+        .set { ch_transit_inputs }
+
+    // ch_transit_inputs.view()
+    // ch_transit_inputs.combine( ch_all_wigs.toList() ).view()
+
+    TRANSIT_EXPORT (
+        ch_transit_inputs.combine( ch_all_wigs.toList() )
+    )
+
+    TRANSIT_EXPORT.out.combined_wigs
+        .map { meta, combined_wig -> [meta.id, meta, combined_wig] }
+        .join(
+            ch_transit_inputs.map { meta, design_file, prot -> [meta.id, design_file, prot] }
+        )
+        .map { _id, meta, combined_wig, design_file, prot -> [meta, combined_wig, design_file, prot] }
+        .set { ch_zinb_inputs }
+
+    TRANSIT_ZINB (ch_zinb_inputs)
+
+    // See what's in the versions channel
+    // channel.topic("versions")
+    // .collect()
+    // .view { versions ->
+    //     "COLLECTED VERSIONS: ${versions.size()} items\n" + 
+    //     versions.collect { "  - ${it}" }.join("\n")
+    // }
 
     //
     // Collate and save software versions

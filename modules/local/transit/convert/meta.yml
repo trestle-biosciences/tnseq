@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "transit_convert"
+description: Converts a GFF/GFF3 annotation file to a TRANSIT protein table (.prot) file required for TRANSIT analysis.
+keywords:
+  - tnseq
+  - gff
+  - prot_table
+  - annotation
+  - transit
+tools:
+  - "transit":
+      description: "Software for analyzing Tn-Seq data to identify essential genes and genetic interactions in bacteria."
+      homepage: "https://github.com/ioerger/transit"
+      documentation: "https://transit.readthedocs.io/en/latest/"
+      tool_dev_url: "https://github.com/ioerger/transit"
+      doi: ""
+      licence: ["GPL-3.0-or-later"]
+      identifier: biotools:transit
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. `[ id:'sample1' ]`
+    - gff:
+        type: file
+        description: GFF/GFF3 genome annotation file
+        pattern: "*.{gff,gff3}"
+        ontologies:
+          - edam: "http://edamontology.org/format_1975"
+
+output:
+  prot:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1' ]`
+      - "*.prot":
+          type: file
+          description: TRANSIT protein table file listing gene coordinates and metadata
+          pattern: "*.prot"
+  versions_transit:
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "transit":
+          type: string
+          description: The name of the tool
+      - "transit --version":
+          type: eval
+          description: The expression to obtain the version of the tool
+
+authors:
+  - "@bradfordwinkelman"
+maintainers:
+  - "@bradfordwinkelman"
