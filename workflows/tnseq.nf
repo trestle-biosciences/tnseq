@@ -20,6 +20,7 @@ include { TRANSIT_CONVERT        } from '../modules/local/transit/convert/main'
 include { CUSTOM_TRANSITPREP     } from '../modules/local/custom/transitprep/main'
 include { TRANSIT_EXPORT         } from '../modules/local/transit/export/main'
 include { TRANSIT_ZINB           } from '../modules/local/transit/zinb/main'
+include { TRANSIT_RESAMPLING     } from '../modules/local/transit/resampling/main'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -161,17 +162,19 @@ workflow TNSEQ {
         Channel.value(file(params.designs)),
         Channel.value(file(params.tests_to_run))
     )
+    
+    //  Use this for zinb
+    // CUSTOM_TRANSITPREP.out
+    //     .all_designs
+    //     .splitCsv(header: true)
+    //     .map { row -> [row.contig,
+    //                    row.design_id,
+    //                    row.design_file,
+    //                    row.ref_condition,
+    //                    "${row.wigs}".replaceAll('-', ',')
+    //     ]}
+    //     .set { ch_all_designs }   
 
-    CUSTOM_TRANSITPREP.out
-        .all_designs
-        .splitCsv(header: true)
-        .map { row -> [row.contig,
-                       row.design_id,
-                       row.design_file,
-                       row.ref_condition,
-                       "${row.wigs}".replaceAll('-', ',')
-        ]}
-        .set { ch_all_designs }   
 
     // ch_all_designs.view()
 
@@ -181,49 +184,167 @@ workflow TNSEQ {
         .map {contig, prot -> [contig.id, prot]}
         .set { ch_prot }
 
-    ch_prot
-        .cross( ch_all_designs )
-        .map { it ->
-            def meta = [
-                id            : "${it[1][0]}__${it[1][1]}", // CONTIG__DESIGN_ID
-                contig        : it[1][0], // CONTIG NAME
-                design_id     : it[1][1], // DESIGN ID
-                ref_condition : it[1][3], // REFERENCE CONDITION
-                wigs          : it[1][4]  // WIG FILES (comma-sep filenames for this design)
-            ]
-            [ it[1][2], // DESIGN FILE NAME (key for cross-join with actual files)
-              meta,
-              it[0][1]  // PROT FILE
-            ]
-        }
-        .set { ch_transit_inputs_keyed }
+    // UNCOMMENT FOR ZINB
+    // ch_prot
+    //     .cross( ch_all_designs )
+    //     .map { it ->
+    //         def meta = [
+    //             id            : "${it[1][0]}__${it[1][1]}", // CONTIG__DESIGN_ID
+    //             contig        : it[1][0], // CONTIG NAME
+    //             design_id     : it[1][1], // DESIGN ID
+    //             ref_condition : it[1][3], // REFERENCE CONDITION
+    //             wigs          : it[1][4]  // WIG FILES (comma-sep filenames for this design)
+    //         ]
+    //         [ it[1][2], // DESIGN FILE NAME (key for cross-join with actual files)
+    //           meta,
+    //           it[0][1]  // PROT FILE
+    //         ]
+    //     }
+    //     .set { ch_transit_inputs_keyed }
 
     // Resolve design file strings from the CSV into actual staged path objects
-    CUSTOM_TRANSITPREP.out.all_design_files
-        .flatten()
-        .map { f -> [f.name, f] }
-        .cross(ch_transit_inputs_keyed)
-        .map { design_tuple, transit_tuple ->
-            [transit_tuple[1], design_tuple[1], transit_tuple[2]]
-        }
-        .set { ch_transit_inputs }
+    
+    // UNCOMMENT FOR ZINB
+    // CUSTOM_TRANSITPREP.out.all_design_files
+    //     .flatten()
+    //     .map { f -> [f.name, f] }
+    //     .cross(ch_transit_inputs_keyed)
+    //     .map { design_tuple, transit_tuple ->
+    //         [transit_tuple[1], design_tuple[1], transit_tuple[2]]
+    //     }
+    //     .set { ch_transit_inputs }
 
     // ch_transit_inputs.view()
     // ch_transit_inputs.combine( ch_all_wigs.toList() ).view()
 
-    TRANSIT_EXPORT (
-        ch_transit_inputs.combine( ch_all_wigs.toList() )
-    )
+    // UNCOMMENT FOR ZINB
+    // TRANSIT_EXPORT (
+    //     ch_transit_inputs.combine( ch_all_wigs.toList() )
+    // )
 
-    TRANSIT_EXPORT.out.combined_wigs
-        .map { meta, combined_wig -> [meta.id, meta, combined_wig] }
-        .join(
-            ch_transit_inputs.map { meta, design_file, prot -> [meta.id, design_file, prot] }
-        )
-        .map { _id, meta, combined_wig, design_file, prot -> [meta, combined_wig, design_file, prot] }
-        .set { ch_zinb_inputs }
+    // UNCOMMENT FOR ZINB
+    // TRANSIT_EXPORT.out.combined_wigs
+    //     .map { meta, combined_wig -> [meta.id, meta, combined_wig] }
+    //     .join(
+    //         ch_transit_inputs.map { meta, design_file, prot -> [meta.id, design_file, prot] }
+    //     )
+    //     .map { _id, meta, combined_wig, design_file, prot -> [meta, combined_wig, design_file, prot] }
+    //     .set { ch_zinb_inputs }
 
-    TRANSIT_ZINB (ch_zinb_inputs)
+    // UNCOMMENT FOR ZINB
+    // TRANSIT_ZINB (ch_zinb_inputs)
+
+
+        // ── Resampling inputs (parallels ch_zinb_inputs) ──────────────────────────────
+
+        // Carry the split wig lists through, keyed for cross-join with prot files
+    // ── Select TnSeq differential method ──────────────────────────────────────────
+    def valid_tnseq_methods = ['zinb', 'resampling']
+    if (!valid_tnseq_methods.contains(params.tnseq_method)) {
+        error "params.tnseq_method must be one of ${valid_tnseq_methods}, got '${params.tnseq_method}'"
+    }
+    log.info "TnSeq differential method: ${params.tnseq_method}"
+
+    def ch_tnseq_results
+
+    if ( params.tnseq_method == 'zinb' ) {
+
+        // ---- existing ZINB wiring ----
+        CUSTOM_TRANSITPREP.out
+            .all_designs
+            .splitCsv(header: true)
+            .map { row -> [row.contig,
+                        row.design_id,
+                        row.design_file,
+                        row.ref_condition,
+                        "${row.wigs}".replaceAll('-', ',')
+            ]}
+            .set { ch_all_designs }
+
+        ch_prot
+            .cross( ch_all_designs )
+            .map { it ->
+                def meta = [
+                    id            : "${it[1][0]}__${it[1][1]}",
+                    contig        : it[1][0],
+                    design_id     : it[1][1],
+                    ref_condition : it[1][3],
+                    wigs          : it[1][4]
+                ]
+                [ it[1][2], meta, it[0][1] ]
+            }
+            .set { ch_transit_inputs_keyed }
+
+        CUSTOM_TRANSITPREP.out.all_design_files
+            .flatten()
+            .map { f -> [f.name, f] }
+            .cross( ch_transit_inputs_keyed )
+            .map { design_tuple, transit_tuple ->
+                [ transit_tuple[1], design_tuple[1], transit_tuple[2] ]
+            }
+            .set { ch_transit_inputs }
+
+        TRANSIT_EXPORT ( ch_transit_inputs.combine( ch_all_wigs.toList() ) )
+
+        TRANSIT_EXPORT.out.combined_wigs
+            .map { meta, combined_wig -> [meta.id, meta, combined_wig] }
+            .join(
+                ch_transit_inputs.map { meta, design_file, prot -> [meta.id, design_file, prot] }
+            )
+            .map { _id, meta, combined_wig, design_file, prot -> [meta, combined_wig, design_file, prot] }
+            .set { ch_zinb_inputs }
+
+        TRANSIT_ZINB ( ch_zinb_inputs )
+
+        ch_tnseq_results = TRANSIT_ZINB.out.zinb
+
+    } else {  // resampling
+
+        // ---- existing resampling wiring (yours) ----
+        CUSTOM_TRANSITPREP.out
+            .all_designs
+            .splitCsv(header: true)
+            .map { row -> [row.contig,
+                        row.design_id,
+                        row.control_wigs.replaceAll('-', ','),
+                        row.exp_wigs.replaceAll('-', ','),
+                        row.ref_condition
+            ]}
+            .set { ch_resampling_designs }
+
+        ch_prot
+            .cross( ch_resampling_designs )
+            .map { prot_tuple, design_tuple ->
+                def meta = [
+                    id            : "${design_tuple[1]}__${design_tuple[0]}",
+                    contig        : design_tuple[0],
+                    design_id     : design_tuple[1],
+                    ref_condition : design_tuple[4],
+                    control_wigs  : design_tuple[2],
+                    exp_wigs      : design_tuple[3]
+                ]
+                [ meta, prot_tuple[1] ]
+            }
+            .set { ch_resampling_prot }
+
+        ch_resampling_prot
+            .combine( ch_all_wigs.toList() )
+            .map { meta, prot, all_wigs ->
+                def wanted = (meta.control_wigs.split(',') + meta.exp_wigs.split(',')) as Set
+                def staged = all_wigs.findAll { it.name in wanted }
+                def control_files = meta.control_wigs.split(',').collect { name -> staged.find { it.name == name } }
+                def exp_files     = meta.exp_wigs.split(',').collect     { name -> staged.find { it.name == name } }
+                [ meta, control_files, exp_files, prot ]
+            }
+            .set { ch_resampling_inputs }
+
+        TRANSIT_RESAMPLING ( ch_resampling_inputs )
+
+        ch_tnseq_results = TRANSIT_RESAMPLING.out.resampling
+    }
+
+    // ch_tnseq_results is now [meta, tsv] regardless of method — feed downstream.
+
 
     // See what's in the versions channel
     // channel.topic("versions")

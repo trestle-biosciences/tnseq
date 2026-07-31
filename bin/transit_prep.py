@@ -76,12 +76,22 @@ for contig in all_contigs:
         designs_sub = design_file_df.loc[design_file_df.design_id==design,:].copy()
         designs_sub['Filename'] = designs_sub['sample'].apply(lambda x: f"{contig}_{x}.wig")
         wig_files = '-'.join(designs_sub['Filename'])
+        # Split wigs by condition for pairwise methods (e.g. resampling):
+        # control = reference-condition samples, experimental = the rest.
+        is_ref = designs_sub['condition'] == ref_condition
+        control_wigs = '-'.join(designs_sub.loc[is_ref,  'Filename'])
+        exp_wigs     = '-'.join(designs_sub.loc[~is_ref, 'Filename'])
         design_file = f"{contig}_{design}_design.txt"
         designs_sub = designs_sub.loc[:,['sample', 'condition','Filename', 'replicate']]
         designs_sub.columns = ['ID', 'Condition', 'Filename', 'Replicate']
         designs_sub.to_csv(f"{contig}_{design}_design.txt", sep="\t", index=False)
-        contig_designs.append([contig, design, design_file, wig_files, ref_condition])
+        contig_designs.append([contig, design, design_file, wig_files,
+                               control_wigs, exp_wigs, ref_condition])
 
-all_designs_df = pd.DataFrame.from_records(contig_designs, columns=['contig', 'design_id', 'design_file', 'wigs', 'ref_condition'])
+all_designs_df = pd.DataFrame.from_records(
+    contig_designs,
+    columns=['contig', 'design_id', 'design_file', 'wigs',
+             'control_wigs', 'exp_wigs', 'ref_condition']
+)
 
 all_designs_df.to_csv(outfile, index=False)
